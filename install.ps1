@@ -136,9 +136,7 @@ if ($hasClaude) {
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Host ""
     Write-Host "! Node.js not found on PATH."
-    Write-Host "  ponytail and claude-hud run lifecycle hooks via Node - without it,"
-    Write-Host "  ponytail's mode tracking won't activate and claude-hud's status"
-    Write-Host "  line won't render."
+    Write-Host "  claude-hud runs via Node - without it, its status line won't render."
     Write-Host "  Install Node.js LTS: winget install OpenJS.NodeJS.LTS"
 } elseif ($hasClaude) {
     # Point the status line at claude-hud using claude-hud's own setup script,

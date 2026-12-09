@@ -140,9 +140,7 @@ fi
 if ! command -v node &>/dev/null; then
   echo ""
   echo "⚠ Node.js not found on PATH."
-  echo "  ponytail and claude-hud run lifecycle hooks via Node — without it,"
-  echo "  ponytail's mode tracking won't activate (non-blocking hook error on"
-  echo "  every prompt) and claude-hud's status line won't render."
+  echo "  claude-hud runs via Node — without it, its status line won't render."
   echo "  Install Node.js, then confirm it's on PATH for non-interactive"
   echo "  shells too (nvm/Nix users: this is a common gotcha)."
 elif command -v claude &>/dev/null; then

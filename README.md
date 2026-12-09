@@ -94,12 +94,11 @@ Installed (or updated) with `claude plugin install`, from `plugins-manifest.txt`
 | Plugin | What it does |
 |--------|-------------|
 | [claude-hud](https://github.com/jarrodwatts/claude-hud) | Terminal status line showing context fill %, token rate, active tools, and git branch. |
-| [ponytail](https://github.com/DietrichGebert/ponytail) | "Lazy senior dev" mode — pushes toward the simplest solution that works (stdlib first, no unrequested abstractions) before writing code. |
 | [improve](https://github.com/shadcn/improve) | Audits a codebase (bugs, security, perf, tech debt) and writes self-contained implementation plans to `plans/` for another agent or model to execute. Never edits code itself. |
 
 claude-hud's status line is written by claude-hud's own setup script, which picks the right command for the platform (bash/zsh, Git Bash, or PowerShell on Windows). If you already have a status line that isn't claude-hud's, it's left alone.
 
-**Troubleshooting:** ponytail and claude-hud both run via Node.js. If `node` isn't on `PATH` (including the non-interactive shell PATH — a common gotcha with nvm/Nix), ponytail's mode tracking silently fails to activate and claude-hud's status line won't render. The install scripts warn if `node` is missing. The status line points at the `node` binary found at install time, so after switching Node versions, re-run the install script (or `/claude-hud:setup`). Older Claude Code versions can also hit an `EXDEV: cross-device link not permitted` error installing claude-hud on Linux — the install scripts run `claude update` first to avoid it; if you still hit it, run `mkdir -p ~/.cache/tmp && TMPDIR=~/.cache/tmp claude` and retry the plugin install in that session.
+**Troubleshooting:** claude-hud runs via Node.js. If `node` isn't on `PATH` (including the non-interactive shell PATH — a common gotcha with nvm/Nix), its status line won't render. The install scripts warn if `node` is missing. The status line points at the `node` binary found at install time, so after switching Node versions, re-run the install script (or `/claude-hud:setup`). Older Claude Code versions can also hit an `EXDEV: cross-device link not permitted` error installing claude-hud on Linux — the install scripts run `claude update` first to avoid it; if you still hit it, run `mkdir -p ~/.cache/tmp && TMPDIR=~/.cache/tmp claude` and retry the plugin install in that session.
 
 ### Commands (slash commands)
 

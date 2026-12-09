@@ -139,10 +139,10 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Host "  claude-hud runs via Node - without it, its status line won't render."
     Write-Host "  Install Node.js LTS: winget install OpenJS.NodeJS.LTS"
 } elseif ($hasClaude) {
-    # Point the status line at claude-hud using claude-hud's own setup script,
-    # which writes the right command for the shell Claude Code runs it in:
-    # Git Bash when it's installed, otherwise PowerShell. A status line that
-    # isn't claude-hud's is left alone.
+    # Point the status line at claude-hud using claude-hud's own installer
+    # (`hud install`), which writes the right command for the shell Claude Code
+    # runs it in: Git Bash when it's installed, otherwise PowerShell. It refuses
+    # to replace a status line that isn't claude-hud's, so that's kept.
     $gitBash = $env:CLAUDE_CODE_GIT_BASH_PATH
     if (-not $gitBash) {
         $git = Get-Command git -ErrorAction SilentlyContinue
@@ -153,24 +153,33 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     $hud = ((claude plugin list --json) -join "`n" | ConvertFrom-Json) |
         ForEach-Object { $_ } | Where-Object { $_.id -eq 'claude-hud@claude-hud' } | Select-Object -First 1
     if ($hud) {
-        $hudSetup = Join-Path $hud.installPath 'scripts\setup.mjs'
+        $hudScript = Join-Path $hud.installPath 'hud.mjs'
         try {
-            $report = (node $hudSetup inspect --shell $hudShell) -join "`n" | ConvertFrom-Json
-            $current = $null
-            if (Test-Path $report.settingsPath) {
-                $current = ((Get-Content $report.settingsPath -Raw) | ConvertFrom-Json).statusLine.command
-            }
-            if ($report.existing -eq 'other') {
+            # Capture output and exit code without 5.1 turning stderr into a terminating error
+            $out = & { $ErrorActionPreference = 'Continue'; (node $hudScript install --shell $hudShell 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+            if ($LASTEXITCODE -eq 0) {
+                # A re-run rewrites an unchanged status line and backs up settings.json
+                # each time; drop that backup when nothing changed
+                $report = $out | ConvertFrom-Json
+                $same = $false
+                if ($report.replaced -eq 'claude-hud' -and $report.backupPath) {
+                    $before = Get-Content $report.backupPath -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 20
+                    $after = Get-Content $report.settingsPath -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 20
+                    $same = $before -eq $after
+                }
+                if ($same) {
+                    Remove-Item $report.backupPath
+                    Write-Host "v claude-hud status line already configured"
+                } else {
+                    Write-Host "v claude-hud status line configured ($hudShell)"
+                }
+            } elseif ($out -match 'another command') {
                 Write-Host "- Kept existing status line (claude-hud not applied)"
-            } elseif ($current -eq $report.command) {
-                Write-Host "v claude-hud status line already configured"
             } else {
-                $code = Invoke-Quiet { node $hudSetup install --shell $hudShell }
-                if ($code -ne 0) { throw "setup.mjs exited with $code" }
-                Write-Host "v claude-hud status line configured ($hudShell)"
+                throw "hud install exited with $LASTEXITCODE"
             }
         } catch {
-            Write-Host "! claude-hud status line setup failed - run /claude-hud:setup in Claude Code"
+            Write-Host "! claude-hud status line setup failed (it needs Node 22.18+) - run /hud in Claude Code"
         }
     }
 }

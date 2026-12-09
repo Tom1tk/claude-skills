@@ -144,28 +144,33 @@ if ! command -v node &>/dev/null; then
   echo "  Install Node.js, then confirm it's on PATH for non-interactive"
   echo "  shells too (nvm/Nix users: this is a common gotcha)."
 elif command -v claude &>/dev/null; then
-  # Point the status line at claude-hud using claude-hud's own setup script,
-  # which writes the right command for this platform. A status line that
-  # isn't claude-hud's is left alone.
+  # Point the status line at claude-hud using claude-hud's own installer
+  # (`hud install`), which writes the right command for this platform. It
+  # refuses to replace a status line that isn't claude-hud's, so that's kept.
   HUD_DIR=$(claude plugin list --json 2>/dev/null | node -e '
     const p = JSON.parse(require("fs").readFileSync(0, "utf8")).find(x => x.id === "claude-hud@claude-hud");
     console.log(p ? p.installPath : "");' || true)
   if [ -n "$HUD_DIR" ]; then
-    HUD_PLAN=$(node "$HUD_DIR/scripts/setup.mjs" inspect --shell posix 2>/dev/null | node -e '
-      const fs = require("fs");
-      const r = JSON.parse(fs.readFileSync(0, "utf8"));
-      const s = fs.existsSync(r.settingsPath) ? JSON.parse(fs.readFileSync(r.settingsPath, "utf8")) : {};
-      console.log(r.existing === "other" ? "keep" : s.statusLine?.command === r.command ? "current" : "install");' 2>/dev/null || true)
-    case "$HUD_PLAN" in
-      install) if node "$HUD_DIR/scripts/setup.mjs" install --shell posix >/dev/null; then
-                 echo "✓ claude-hud status line configured"
-               else
-                 echo "⚠ claude-hud status line setup failed — run /claude-hud:setup in Claude Code"
-               fi ;;
-      current) echo "✓ claude-hud status line already configured" ;;
-      keep)    echo "• Kept existing status line (claude-hud not applied)" ;;
-      *)       echo "⚠ claude-hud status line setup failed — run /claude-hud:setup in Claude Code" ;;
-    esac
+    if HUD_REPORT=$(node "$HUD_DIR/hud.mjs" install --shell posix 2>&1); then
+      # A re-run rewrites an unchanged status line and backs up settings.json
+      # each time; drop that backup when nothing changed
+      HUD_RESULT=$(printf '%s' "$HUD_REPORT" | node -e '
+        const fs = require("fs");
+        const r = JSON.parse(fs.readFileSync(0, "utf8"));
+        const read = (f) => JSON.stringify(JSON.parse(fs.readFileSync(f, "utf8")));
+        const same = r.replaced === "claude-hud" && r.backupPath && read(r.backupPath) === read(r.settingsPath);
+        if (same) fs.rmSync(r.backupPath);
+        console.log(same ? "current" : "configured");' 2>/dev/null || echo configured)
+      if [ "$HUD_RESULT" = current ]; then
+        echo "✓ claude-hud status line already configured"
+      else
+        echo "✓ claude-hud status line configured"
+      fi
+    elif [[ "$HUD_REPORT" == *"another command"* ]]; then
+      echo "• Kept existing status line (claude-hud not applied)"
+    else
+      echo "⚠ claude-hud status line setup failed (it needs Node 22.18+) — run /hud in Claude Code"
+    fi
   fi
 fi
 
